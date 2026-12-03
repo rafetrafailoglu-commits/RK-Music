@@ -1,5 +1,6 @@
-// YouTube integration uses the official Data API for search and the official
-// YouTube embedded player for playback. It never extracts or downloads audio.
+// YouTube integration uses the separately deployed Flask/yt-dlp service for
+// public video metadata and the official YouTube embedded player for playback.
+// It never extracts or downloads audio.
 (() => {
   const input = document.querySelector('#search-input');
   const results = document.querySelector('#search-results');
@@ -38,7 +39,7 @@
     activeQuery = query;
     if (requestController) requestController.abort();
     requestController = new AbortController();
-    caption.textContent = 'Ищем на YouTube…';
+    caption.textContent = 'Ищем на YouTube через yt-dlp…';
     results.innerHTML = '<div class="empty-state">Загружаем результаты YouTube…</div>';
     try {
       const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: requestController.signal });
@@ -55,7 +56,7 @@
     } catch (error) {
       if (error.name === 'AbortError') return;
       caption.textContent = 'Поиск на YouTube недоступен';
-      results.innerHTML = `<div class="empty-state"><strong>Не удалось подключиться к YouTube</strong>${escape(error.message)}<br><br>Демо-поиск остаётся доступен, когда поле поиска пустое.</div>`;
+      results.innerHTML = `<div class="empty-state"><strong>Не удалось подключиться к YouTube</strong>${escape(error.message)}<br><br>Демо-поиск доступен, когда поле поиска пустое.</div>`;
     }
   }
 
@@ -82,10 +83,10 @@
     if (!button) return;
     const id = button.dataset.ytId;
     if (!/^[\w-]{11}$/.test(id)) return;
-    dialog.querySelector('.yt-dialog-title').textContent = `${button.dataset.yt-title} · ${button.dataset.yt-artist}`;
+    dialog.querySelector('.yt-dialog-title').textContent = `${button.dataset.ytTitle} · ${button.dataset.ytArtist}`;
     dialog.querySelector('.yt-open-link').href = `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
     const frame = document.createElement('iframe');
-    frame.title = `YouTube: ${button.dataset.yt-title}`;
+    frame.title = `YouTube: ${button.dataset.ytTitle}`;
     frame.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?autoplay=1&playsinline=1&controls=1&rel=0`;
     frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
