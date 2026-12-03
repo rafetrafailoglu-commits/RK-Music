@@ -1,0 +1,15 @@
+{
+  "name": "rk-music",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobile-first demo music app with a Node.js API bridge for a separately deployed Flask service.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
