@@ -7,6 +7,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const FLASK_API_URL = (process.env.FLASK_API_URL || '').replace(/\/$/, '');
 const FLASK_API_TOKEN = process.env.FLASK_API_TOKEN || '';
+const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || '';
+const searchCache = new Map();
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
@@ -27,33 +29,76 @@ async function flaskFetch(endpoint) {
   return { configured: true, data: await response.json() };
 }
 
+async function youtubeSearch(query) {
+  const cacheKey = query.toLowerCase();
+  const cached = searchCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return cached.items;
+  const url = new URL('https://www.googleapis.com/youtube/v3/search');
+  url.search = new URLSearchParams({
+    part: 'snippet', type: 'video', videoEmbeddable: 'true', videoSyndicated: 'true',
+    maxResults: '12', q: query, key: YOUTUBE_API_KEY
+  }).toString();
+  const response = await fetch(url, { signal: AbortSignal.timeout(9000) });
+  const body = await response.json();
+  if (!response.ok) {
+    const reason = body?.error?.errors?.[0]?.reason;
+    const message = reason === 'quotaExceeded'
+      ? 'YouTube search quota exceeded. Try again later.'
+      : (body?.error?.message || `YouTube API responded with ${response.status}`);
+    throw new Error(message);
+  }
+  const items = (body.items || []).map(({ id, snippet }) => ({
+    id: id.videoId,
+    title: snippet.title,
+    artist: snippet.channelTitle,
+    duration: 0,
+    thumbnail: snippet.thumbnails?.high?.url || snippet.thumbnails?.medium?.url || snippet.thumbnails?.default?.url || '',
+    videoUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(id.videoId)}`,
+    source: 'youtube'
+  }));
+  searchCache.set(cacheKey, { items, expiresAt: Date.now() + 5 * 60 * 1000 });
+  if (searchCache.size > 200) {
+    const oldestKey = searchCache.keys().next().value;
+    searchCache.delete(oldestKey);
+  }
+  return items;
+}
+
 const server = http.createServer(async (req, res) => {
   const requestUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   try {
     if (requestUrl.pathname === '/api/health') {
-      let backend = { configured: Boolean(FLASK_API_URL), connected: false };
+      let flask = { configured: Boolean(FLASK_API_URL), connected: false };
       if (FLASK_API_URL) {
         try {
           await flaskFetch('/health');
-          backend.connected = true;
+          flask.connected = true;
         } catch (error) {
-          backend.error = error.message;
+          flask.error = error.message;
         }
       }
-      return json(res, 200, { status: 'ok', mode: FLASK_API_URL ? (backend.connected ? 'backend-connected' : 'backend-unavailable') : 'demo', backend });
+      return json(res, 200, {
+        status: 'ok', mode: YOUTUBE_API_KEY ? 'youtube' : (FLASK_API_URL ? 'flask' : 'demo'),
+        youtube: { configured: Boolean(YOUTUBE_API_KEY) },
+        backend: flask
+      });
     }
 
     if (requestUrl.pathname === '/api/search') {
-      if (!FLASK_API_URL) return json(res, 503, { error: 'Python music backend is not configured. Demo search is available in the app.' });
-      const query = requestUrl.searchParams.get('q') || '';
-      if (!query.trim()) return json(res, 400, { error: 'Query parameter q is required.' });
-      const result = await flaskFetch(`/search?q=${encodeURIComponent(query)}`);
-      return json(res, 200, result.data);
+      const query = (requestUrl.searchParams.get('q') || '').trim();
+      if (!query) return json(res, 400, { error: 'Query parameter q is required.' });
+      if (query.length > 200) return json(res, 400, { error: 'Search query must be 200 characters or fewer.' });
+      if (YOUTUBE_API_KEY) return json(res, 200, { items: await youtubeSearch(query), source: 'youtube' });
+      if (FLASK_API_URL) {
+        const result = await flaskFetch(`/search?q=${encodeURIComponent(query)}`);
+        return json(res, 200, { ...result.data, source: 'flask' });
+      }
+      return json(res, 503, { error: 'YouTube search is not configured. Add YOUTUBE_API_KEY to the Node.js server environment. Demo search is still available.' });
     }
 
     const streamMatch = requestUrl.pathname.match(/^\/api\/stream\/([\w-]+)$/);
     if (streamMatch) {
-      if (!FLASK_API_URL) return json(res, 503, { error: 'Python music backend is not configured.' });
+      if (!FLASK_API_URL) return json(res, 503, { error: 'The separate Python backend is not configured.' });
       const result = await flaskFetch(`/stream/${encodeURIComponent(streamMatch[1])}`);
       return json(res, 200, result.data);
     }

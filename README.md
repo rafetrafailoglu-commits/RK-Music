@@ -1,6 +1,6 @@
 # RKM Music
 
-A mobile-first personal music app prototype with a YouTube Music-inspired dark interface. The first version runs in demo mode with sample audio, client-side search, favorites, history, playlists, a persistent queue, and lock-screen media controls where supported.
+A mobile-first personal music app with a dark, YouTube Music-inspired interface. The demo catalog includes sample audio; YouTube search and playback use the official YouTube Data API and embedded player when configured.
 
 ## Run locally
 
@@ -10,43 +10,42 @@ Requires Node.js 20+.
 npm start
 ```
 
-Open `http://localhost:3000`. No dependencies or API keys are required.
+Open `http://localhost:3000`. No npm dependencies are required. Without API configuration, the app clearly stays in demo mode.
 
-## What works in demo mode
+## Enable YouTube search and playback
 
-- Home sections, mood chips, search, Library tabs, and responsive bottom navigation.
-- Play/pause, previous/next, seek, queue, mini-player, full-screen player, and automatic next track when a sample ends.
-- Likes, playlist create/rename/delete, playlist membership, recent history, and queue saved in `localStorage`.
-- Media Session metadata and supported lock-screen actions.
-- API status indicator and error messages.
+1. In Google Cloud Console, create/select a project and enable **YouTube Data API v3**.
+2. Create an API key. Restrict it to YouTube Data API v3 and, where practical, restrict usage to your deployment's server IP / approved environment.
+3. Set `YOUTUBE_API_KEY` as a secret environment variable on the Node host (or in a local, untracked `.env` loaded by your chosen runtime). Do not put it in `public/` or commit it to GitHub. Restart/redeploy the Node service.
+4. Open Search and enter a song or artist. Search results are fetched server-side from YouTube; tap **Слушать** to play the video inside YouTube's official embedded player. Standard YouTube controls and applicable ads/attribution remain in place. If embedding is unavailable, use the provided open-on-YouTube link.
 
-Demo entries are illustrative, not a licensed catalog. Playback uses public sample audio URLs and requires an internet connection. If a sample fails, the player reports the error and tries the next queued item.
+The app does not download, extract, proxy, or strip audio from YouTube. It uses the official API for video metadata and the YouTube embedded player for playback. The key stays on the server. Google API quota and YouTube API terms apply. Search requires an internet connection and a valid key; demo catalog search remains available when the query field is empty.
 
-## Node.js API and optional Flask integration
+`GET /api/health` reports whether the YouTube key is configured. `GET /api/search?q=...` searches embeddable YouTube videos (with a short in-memory cache). Search failures and quota errors appear in the interface.
 
-The Node server serves the frontend and exposes:
+## Existing demo features
 
-- `GET /api/health` — Node health and whether a Flask service is configured/reachable.
-- `GET /api/search?q=...` — forwards a search to Flask when configured; returns `503` if it is not configured. Demo search is intentionally local in the browser and is not represented as a live YouTube search.
-- `GET /api/stream/:videoId` — requests an audio URL from Flask; returns `503` if Flask is not configured.
+- Home sections, mood filters, search, Library tabs, and responsive bottom navigation.
+- Demo playback, queue, previous/next, seek, mini-player, full-screen player, and automatic next sample when a sample ends.
+- Favorites, playlists, recent history, and queue saved in `localStorage`.
+- Media Session metadata and supported lock-screen actions for demo tracks.
 
-Configure the bridge using environment variables (see `.env.example`). `FLASK_API_URL` is the base URL of a separately deployed service implementing the contract below. Node does not download audio and does not contain or expose secrets in frontend code.
+Demo entries and sample audio URLs are illustrative; playback needs an internet connection. Browser `localStorage` is local to that browser/device, not cloud-synced.
 
-### Flask API contract
+## Optional Python integration interface
 
-The separate Python service should implement:
+The Node server can also forward searches and audio URL requests to a separately deployed Flask service if `YOUTUBE_API_KEY` is not set and `FLASK_API_URL` is configured. This is a separate integration path and is not required for official YouTube embedded playback. Node does not claim that a Python service is running when it is not configured.
+
+Expected service endpoints:
 
 - `GET /health` → `{ "status": "ok" }`
 - `GET /search?q=<query>` → `{ "items": [{ "id", "title", "artist", "duration", "thumbnail", "url" }] }`
 - `GET /stream/<video_id>` → `{ "url": "https://...", "expiresAt": "ISO-8601" }`
 
-The Flask integration is deliberately not bundled or simulated here. When deployed separately, implement the service with `yt-dlp` using YouTube `ytsearch` for search and extract an audio URL without downloading media files. Recommended requirements: 30-minute search cache, 50-minute extracted-URL cache, reject videos longer than 20 minutes, and optional `cookies.txt` support via a server-side environment/config path. Do not return or log cookies. Respect YouTube's terms and applicable copyright law, and protect the service with rate limits and access controls before public deployment. The audio URL can expire; on playback failure request a fresh URL and/or skip.
+The previous design brief's optional yt-dlp service requirements (YouTube `ytsearch`, no file downloads, 30-minute search cache, 50-minute extracted URL cache, 20-minute duration limit, optional server-side cookies file) are only a contract for a separately deployed service; this repository does not implement or run that extractor. Prefer official YouTube embeds for playback and follow YouTube's terms and applicable copyright law.
 
 ## Free-tier deployment
 
-- **Render:** create a new Web Service from this GitHub repo, choose Node, build command `npm install` (or leave empty), start command `npm start`. Set `NODE_ENV=production`. The free instance may sleep when idle.
-- **Railway / Fly.io:** deploy the Node service from GitHub and set the start command to `npm start`; check current free-tier availability and limits before deployment.
-- For static hosting, the frontend can be deployed separately, but the Node API bridge and same-origin API routes require a server host or a configured reverse proxy.
-- Deploy the Flask service separately, then set `FLASK_API_URL` on the Node host. Never put backend credentials or cookie paths in browser JavaScript.
-
-Persistent user data currently lives in this browser's `localStorage`; it is not synced across devices and can be cleared by the browser.
+- **Render:** create a Web Service from this repo, choose Node, use start command `npm start`, and set the `YOUTUBE_API_KEY` secret in Environment. Check the current plan limits; free instances may sleep when idle.
+- Other Node hosts may work; confirm current free-tier and outbound network limits. Add the same server-side environment variable in the host dashboard.
+- If deploying Flask separately, set `FLASK_API_URL` (and optional `FLASK_API_TOKEN`) in the Node host; never put tokens or cookies in frontend code.
