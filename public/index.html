@@ -12,7 +12,7 @@
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="#home" aria-label="RKM Music — главн��я"><span class="brand-mark">R</span><span>RKM <b>Music</b></span></a>
+      <a class="brand" href="#home" aria-label="RKM Music — главная"><span class="brand-mark">R</span><span>RKM <b>Music</b></span></a>
       <div class="top-actions"><span id="connection-status" class="connection" aria-live="polite"><i></i><span>Проверяем…</span></span><button class="icon-button" id="header-search" aria-label="Поиск" title="Поиск">⌕</button></div>
     </header>
     <main id="main-content">
@@ -39,7 +39,7 @@
     </aside>
     <nav class="bottom-nav" aria-label="Основная навигация"><button class="nav-item active" data-page="home"><span>⌂</span><small>Главная</small></button><button class="nav-item" data-page="search"><span>⌕</span><small>Поиск</small></button><button class="nav-item" data-page="library"><span>▤</span><small>Медиатека</small></button></nav>
     <section id="player-overlay" class="player-overlay" aria-hidden="true">
-      <div class="player-top"><button class="icon-button" id="player-close" aria-label="Свернуть плеер">⌄</button><span>СЕЙЧАС ИГРАЕТ</span><button class="icon-button" id="queue-open" aria-label="Очередь">☷</button></div>
+      <div class="player-top"><button class="icon-button" id="player-close" aria-label="Свернуть плеер">⌄</button><span>СЕЙЧАС ИГРАЕТ</span><button class="icon-button" id="queue-open" aria-label="Очередь">��</button></div>
       <div class="player-art-wrap"><img id="player-cover" alt="Обложка альбома"></div>
       <div class="player-track-line"><div class="player-track-meta"><h2 id="player-title">—</h2><p id="player-artist">—</p></div><button class="like-button" id="player-like" aria-label="Добавить в избранное">♡</button></div>
       <div class="seek-wrap"><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Позиция воспроизведения"><div class="time-row"><span id="current-time">0:00</span><span id="total-time">0:00</span></div></div>
@@ -50,6 +50,6 @@
     <audio id="audio" preload="metadata"></audio>
   </div>
   <script src="/app.js" defer></script>
-  <script src="/youtube.js" defer></script>
+  <script src="/yandex.js" defer></script>
 </body>
 </html>
